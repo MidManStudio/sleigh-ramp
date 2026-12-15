@@ -203,6 +203,29 @@ pub struct Particle {
     pub hue: u8,
 }
 
+/// A tall bar dropped by the boss's "fee rain". It blocks the player's bullets (and only hurts the sleigh if
+/// RAIN_BAR_HURTS_SLEIGH is on). `pos` is the centre.
+pub struct Barrier {
+    pub pos: V2,
+    pub w: f32,
+    pub h: f32,
+    pub landed: bool,
+    /// seconds since it touched the snow
+    pub land_t: f32,
+    pub flash: f32,
+    pub jiggle: Jiggle,
+}
+
+impl Barrier {
+    /// Does a circle at `p` with radius `r` touch this bar?
+    pub fn blocks(&self, p: V2, r: f32) -> bool {
+        let cx = p.x.clamp(self.pos.x - self.w * 0.5, self.pos.x + self.w * 0.5);
+        let cy = p.y.clamp(self.pos.y - self.h * 0.5, self.pos.y + self.h * 0.5);
+        let (dx, dy) = (cx - p.x, cy - p.y);
+        dx * dx + dy * dy < r * r
+    }
+}
+
 pub struct Game {
     pub screen: Screen,
     pub view_w: f32,
@@ -232,6 +255,7 @@ pub struct Game {
     pub boss: Boss,
     pub texts: Vec<FloatText>,
     pub particles: Vec<Particle>,
+    pub barriers: Vec<Barrier>,
     pub events: Vec<Event>,
 
     rng: Rng,
@@ -241,6 +265,7 @@ pub struct Game {
     next_id: u32,
     score_acc: f32,
     shoot_sfx_cd: f32,
+    last_dt: f32,
 }
 
 /// Seconds for a gift to fall `dy` units from vertical speed `vy0`.
@@ -292,6 +317,7 @@ impl Game {
             boss: Boss::idle(),
             texts: Vec::new(),
             particles: Vec::new(),
+            barriers: Vec::new(),
             events: Vec::new(),
             rng: Rng::new(seed),
             run_time: 0.0,
@@ -300,6 +326,7 @@ impl Game {
             next_id: 1,
             score_acc: 0.0,
             shoot_sfx_cd: 0.0,
+            last_dt: 1.0 / 60.0,
         }
     }
 
@@ -329,6 +356,7 @@ impl Game {
         self.bullets.clear();
         self.texts.clear();
         self.particles.clear();
+        self.barriers.clear();
         self.boss = Boss::idle();
         self.run_time = 0.0;
         self.drone_cd = 2.5;
@@ -379,6 +407,7 @@ impl Game {
 
     fn step(&mut self, dt: f32, input: &Input) {
         self.hint_t += dt;
+        self.last_dt = dt;
         let target_scroll = (BASE_SCROLL + 16.0 * self.level as f32).min(MAX_SCROLL);
         self.scroll += (target_scroll - self.scroll) * (dt * 1.5).min(1.0);
         self.dist += self.scroll * dt;
@@ -398,6 +427,7 @@ impl Game {
         self.update_gifts(dt);
         self.update_enemies(dt);
         self.update_boss(dt);
+        self.update_barriers(dt);
         self.update_bullets(dt);
         self.update_pickups(dt);
         self.collide();
@@ -724,23 +754,70 @@ impl Game {
             b.pattern = 0;
         }
         b.fire_cd -= dt;
+        let mut drop_bar = false;
         if b.fire_cd <= 0.0 {
             let def = BOSS_WEAPONS[b.pattern];
-            let ramp = 1.0 - BOSS_FIRE_RAMP_PER_LEVEL * level.min(BOSS_FIRE_RAMP_MAX_LEVELS) as f32;
-            b.fire_cd = (def.cooldown * BOSS_FIRE_COOLDOWN_MULT * ramp).max(BOSS_FIRE_MIN_COOLDOWN);
-            let (origin, aim) = match def.pattern {
-                Pattern::Rain => (V2::new(self.rng.range(vw * 0.35, vw - 20.0), -20.0), V2::new(-0.12, 1.0)),
-                Pattern::Aimed => {
-                    let o = b.pos + V2::new(-70.0, 10.0);
-                    (o, sp - o)
-                }
-                _ => (b.pos + V2::new(-70.0, 10.0), V2::new(-1.0, 0.0)),
-            };
-            let before = self.bullets.len();
-            fire(def, origin, aim, Owner::Enemy, &mut self.bullets);
-            scale_speed(&mut self.bullets[before..], BOSS_BULLET_SPEED_MULT);
-            b.jiggle.kick(1.2, 0.0);
+            if def.pattern == Pattern::Rain {
+                // "Fee rain" drops blocking bars (see spawn_barrier) instead of bullets
+                b.fire_cd = RAIN_BAR_EVERY_SECS;
+                drop_bar = true;
+                b.jiggle.kick(1.2, 0.0);
+            } else {
+                let ramp = 1.0 - BOSS_FIRE_RAMP_PER_LEVEL * level.min(BOSS_FIRE_RAMP_MAX_LEVELS) as f32;
+                b.fire_cd = (def.cooldown * BOSS_FIRE_COOLDOWN_MULT * ramp).max(BOSS_FIRE_MIN_COOLDOWN);
+                let (origin, aim) = match def.pattern {
+                    Pattern::Aimed => {
+                        let o = b.pos + V2::new(-70.0, 10.0);
+                        (o, sp - o)
+                    }
+                    _ => (b.pos + V2::new(-70.0, 10.0), V2::new(-1.0, 0.0)),
+                };
+                let before = self.bullets.len();
+                fire(def, origin, aim, Owner::Enemy, &mut self.bullets);
+                scale_speed(&mut self.bullets[before..], BOSS_BULLET_SPEED_MULT);
+                b.jiggle.kick(1.2, 0.0);
+            }
         }
+        if drop_bar {
+            self.spawn_barrier();
+        }
+    }
+
+    /// Drops one tall bar somewhere between the sleigh and the boss (never on top of another bar).
+    fn spawn_barrier(&mut self) {
+        let lo = self.sleigh.pos.x + RAIN_BAR_MIN_GAP_FROM_SLEIGH;
+        let hi = (self.boss.pos.x - RAIN_BAR_MIN_GAP_FROM_BOSS).max(lo + 20.0);
+        for _ in 0..8 {
+            let x = self.rng.range(lo, hi);
+            if self.barriers.iter().all(|b| (b.pos.x - x).abs() > RAIN_BAR_WIDTH * 2.5) {
+                let h = self.rng.range(RAIN_BAR_MIN_HEIGHT, RAIN_BAR_MAX_HEIGHT.max(RAIN_BAR_MIN_HEIGHT));
+                self.barriers.push(Barrier { pos: V2::new(x, -h * 0.5 - 10.0), w: RAIN_BAR_WIDTH, h, landed: false, land_t: 0.0, flash: 0.0, jiggle: Jiggle::bouncy() });
+                return;
+            }
+        }
+    }
+
+    fn update_barriers(&mut self, dt: f32) {
+        let mut thud = false;
+        for b in &mut self.barriers {
+            b.jiggle.update(dt);
+            b.flash = (b.flash - dt).max(0.0);
+            if b.landed {
+                b.land_t += dt;
+            } else {
+                b.pos.y += RAIN_BAR_FALL_SPEED * dt;
+                if b.pos.y + b.h * 0.5 >= GROUND_Y {
+                    b.pos.y = GROUND_Y - b.h * 0.5;
+                    b.landed = true;
+                    b.jiggle.kick(2.0, 0.0);
+                    thud = true;
+                }
+            }
+        }
+        if thud {
+            self.shake = self.shake.max(0.12);
+        }
+        self.barriers.retain(|b| !(b.landed && b.land_t > RAIN_BAR_LAND_SECS));
     }
 
     fn hit_boss(&mut self, dmg: i32, at: V2) {
@@ -757,6 +834,7 @@ impl Game {
 
     fn boss_down(&mut self) {
         self.boss.active = false;
+        self.barriers.clear();
         let pos = self.boss.pos;
         self.score += 500 + 250 * self.level;
         self.add_text(V2::new(pos.x - 120.0, pos.y - 110.0), format!("{} {}", brand::BOSS_NAME, brand::BOSS_DEFEATED), 0);
@@ -884,6 +962,23 @@ impl Game {
                 continue;
             }
             let (bp, br, dmg) = (self.bullets[bi].pos, self.bullets[bi].radius, self.bullets[bi].damage);
+            // fee-rain bars stop shots; test the end, middle and start of this frame's path so fast beams cannot skip through
+            let path = self.bullets[bi].vel * self.last_dt;
+            let mut stopped = false;
+            for bj in 0..self.barriers.len() {
+                let bar = &self.barriers[bj];
+                if bar.blocks(bp, br) || bar.blocks(bp - path * 0.5, br) || bar.blocks(bp - path, br) {
+                    self.barriers[bj].flash = 0.12;
+                    self.barriers[bj].jiggle.kick(1.2, 0.0);
+                    stopped = true;
+                    break;
+                }
+            }
+            if stopped {
+                self.bullets[bi].dead = true;
+                self.spark(bp);
+                continue;
+            }
             for di in 0..self.drones.len() {
                 if self.drones[di].hp <= 0 {
                     continue;
@@ -924,6 +1019,9 @@ impl Game {
                 self.bullets[bi].dead = true;
                 self.hurt();
             }
+        }
+        if RAIN_BAR_HURTS_SLEIGH && self.barriers.iter().any(|b| b.blocks(sp, SLEIGH_RADIUS)) {
+            self.hurt();
         }
         for di in 0..self.drones.len() {
             if self.drones[di].hp > 0 && self.drones[di].pos.dist(sp) < DRONE_RADIUS + SLEIGH_RADIUS {
@@ -1177,6 +1275,127 @@ mod tests {
     }
 
     #[test]
+    fn fee_rain_drops_bars_not_bullets() {
+        let mut g = Game::new(11, 0);
+        g.start_run();
+        g.run_time = boss_after(0) + 0.1;
+        g.update(0.016, &idle_input());
+        g.boss.in_place = true;
+        g.boss.hp = g.boss.max_hp / 2; // the rain attack is his 4th, unlocked below 66% health
+        g.boss.pattern = 3; // the rain attack
+        g.boss.pattern_t = 0.0;
+        g.boss.fire_cd = 0.0;
+        g.bullets.clear();
+        for _ in 0..90 {
+            g.update(1.0 / 60.0, &idle_input());
+            g.sleigh.hp = MAX_HP;
+            g.sleigh.invuln = 1.0;
+            g.boss.pattern_t = 0.0; // stay on the rain attack
+            assert!(g.bullets.iter().all(|b| b.owner != Owner::Enemy), "rain must not shoot bullets");
+        }
+        assert!(!g.barriers.is_empty(), "rain should have dropped bars");
+        for b in &g.barriers {
+            assert!(b.pos.x > g.sleigh.pos.x + RAIN_BAR_MIN_GAP_FROM_SLEIGH - 1.0, "bars appear in front of the sleigh");
+            assert!(b.pos.x < g.boss.pos.x, "bars appear before the boss");
+        }
+    }
+
+    fn standing_bar(x: f32) -> Barrier {
+        Barrier { pos: V2::new(x, 330.0), w: RAIN_BAR_WIDTH, h: 200.0, landed: true, land_t: 0.0, flash: 0.0, jiggle: Jiggle::bouncy() }
+    }
+
+    /// Fires one candy-cane shot at the boss along height `y` and returns the boss's health afterwards.
+    /// Steps bullets by hand so the boss stays put. The bar (if any) spans y 230..430 at x = 700.
+    fn boss_hp_after_shot(y: f32, with_bar: bool) -> i32 {
+        let mut g = Game::new(12, 0);
+        g.start_run();
+        g.boss = Boss { active: true, pos: V2::new(1000.0, 300.0), hp: 50, max_hp: 50, in_place: true, ..Boss::idle() };
+        if with_bar {
+            g.barriers.push(standing_bar(700.0));
+        }
+        g.bullets.push(Bullet::new(&W_CANDY, V2::new(660.0, y), V2::new(900.0, 0.0), Owner::Player));
+        for _ in 0..60 {
+            let vw = g.view_w;
+            for b in &mut g.bullets {
+                b.update(1.0 / 60.0, None, vw);
+            }
+            g.collide();
+        }
+        g.boss.hp
+    }
+
+    #[test]
+    fn without_a_bar_the_shot_hits_the_boss() {
+        assert!(boss_hp_after_shot(300.0, false) < 50, "control case: the shot should land");
+    }
+
+    #[test]
+    fn a_bar_blocks_the_players_shot_and_protects_the_boss() {
+        assert_eq!(boss_hp_after_shot(300.0, true), 50, "the bar must stop the shot before it reaches the boss");
+    }
+
+    #[test]
+    fn a_shot_above_the_bar_still_gets_through() {
+        assert!(boss_hp_after_shot(215.0, true) < 50, "a shot through the gap above the bar should hit the boss");
+    }
+
+    #[test]
+    fn a_very_fast_shot_cannot_tunnel_through_a_bar() {
+        let mut g = Game::new(14, 0);
+        g.start_run();
+        g.barriers.push(standing_bar(700.0));
+        g.last_dt = 0.05;
+        // 4000 units a second for 0.05 s = 200 units in one frame, far more than the bar is wide
+        let mut b = Bullet::new(&W_BEAM, V2::new(790.0, 330.0), V2::new(4000.0, 0.0), Owner::Player);
+        b.pos = V2::new(790.0, 330.0);
+        g.bullets.push(b);
+        g.collide();
+        assert!(g.bullets.iter().all(|b| b.dead || b.owner != Owner::Player) || g.bullets.is_empty(), "the shot must be stopped by the bar");
+        assert!(g.barriers[0].flash > 0.0, "the bar reacts to being hit");
+    }
+
+    #[test]
+    fn bars_do_not_hurt_the_sleigh_by_default() {
+        let mut g = Game::new(15, 0);
+        g.start_run();
+        g.barriers.push(Barrier { pos: g.sleigh.pos, w: 60.0, h: 200.0, landed: true, land_t: 0.0, flash: 0.0, jiggle: Jiggle::bouncy() });
+        g.sleigh.invuln = 0.0;
+        g.collide();
+        assert_eq!(g.sleigh.hp, MAX_HP, "RAIN_BAR_HURTS_SLEIGH is {}", RAIN_BAR_HURTS_SLEIGH);
+    }
+
+    #[test]
+    fn bars_fall_land_and_melt_away() {
+        let mut g = Game::new(16, 0);
+        g.start_run();
+        g.boss = Boss { active: true, pos: V2::new(1000.0, 300.0), hp: 99, max_hp: 99, in_place: true, ..Boss::idle() };
+        g.spawn_barrier();
+        assert_eq!(g.barriers.len(), 1);
+        let mut landed_seen = false;
+        for _ in 0..(12 * 60) {
+            g.update_barriers(1.0 / 60.0);
+            landed_seen |= g.barriers.first().map_or(false, |b| b.landed);
+            if g.barriers.is_empty() {
+                break;
+            }
+        }
+        assert!(landed_seen, "the bar should touch the snow");
+        assert!(g.barriers.is_empty(), "and then melt away");
+    }
+
+    #[test]
+    fn beating_the_boss_clears_the_bars() {
+        let mut g = Game::new(17, 0);
+        g.start_run();
+        g.run_time = boss_after(0) + 0.1;
+        g.update(0.016, &idle_input());
+        g.boss.in_place = true;
+        g.barriers.push(standing_bar(700.0));
+        g.hit_boss(g.boss.max_hp, g.boss.pos);
+        assert!(g.barriers.is_empty());
+    }
+
+    #[test]
     fn five_minute_autopilot_soak_stays_sane() {
         let mut g = Game::new(99, 0);
         g.start_run();
@@ -1191,7 +1410,7 @@ mod tests {
             max_bullets = max_bullets.max(g.bullets.len());
             assert!(g.sleigh.pos.y.is_finite() && g.scroll.is_finite(), "NaN at frame {}", frame);
             assert!(g.houses.len() < 20 && g.gifts.len() < 40 && g.drones.len() < 60 && g.pickups.len() < 40, "entity leak at frame {}", frame);
-            assert!(g.particles.len() <= MAX_PARTICLES && g.texts.len() < 200);
+            assert!(g.particles.len() <= MAX_PARTICLES && g.texts.len() < 200 && g.barriers.len() < 30, "barrier leak at frame {}", frame);
         }
         assert!(g.delivered >= 20, "autopilot should deliver plenty, got {}", g.delivered);
         assert!(g.level >= 2, "several bosses should have been defeated or at least spawned, level {}", g.level);

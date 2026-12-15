@@ -21,6 +21,7 @@ draw any animation frames.
 | `sprites/drone.png` | 256x256 | the small fee drone |
 | `pickups/*.png` | 256x256 | fan, beam, homing, buddy, shield, heart |
 | `projectiles/*.png` | 256x256 | candy, snowball, ornament, moonbeam, buddy_shot (yours); fee_coin, form, bill, overdraft (the banker's) |
+| `projectiles/fee_bar.png` | 128x512 | the tall bar the boss rains down; it blocks your shots (stretched to each bar's height, so keep it simple) |
 | `backgrounds/sky.png` | 1280x720 | optional, no placeholder: replaces the built-in night sky |
 | `backgrounds/hills.png` `skyline.png` | about 1024x256 | optional, tile sideways, so make left and right edges match |
 | `ui/menu_bg.png` | 1280x720 | optional: replaces the whole menu scene |

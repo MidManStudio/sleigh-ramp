@@ -41,13 +41,14 @@ pub enum Sprite {
     BForm,
     BBill,
     BOverdraft,
+    BBar,
     BgSky,
     BgHills,
     BgSkyline,
 }
 
 /// Paths are relative to assets/. Replace any PNG with your own art (256x256 or 512x512 is ideal).
-pub const SPRITE_FILES: [&str; 31] = [
+pub const SPRITE_FILES: [&str; 32] = [
     "ui/menu_bg.png",
     "ui/logo.png",
     "sprites/santa_sled.png",
@@ -76,6 +77,7 @@ pub const SPRITE_FILES: [&str; 31] = [
     "projectiles/form.png",
     "projectiles/bill.png",
     "projectiles/overdraft.png",
+    "projectiles/fee_bar.png",
     "backgrounds/sky.png",
     "backgrounds/hills.png",
     "backgrounds/skyline.png",
@@ -419,6 +421,31 @@ fn draw_play_world<D: RaylibDraw>(d: &mut D, a: &Assets, g: &Game) {
             circle_i(d, b.pos.x as i32, b.pos.y as i32, b.radius as i32, fb);
             if b.owner == sleigh_ramp::projectile::Owner::Enemy {
                 text_c(d, label, b.pos.x, b.pos.y - 6.0, 12, Color::WHITE);
+            }
+        }
+    }
+    // fee-rain bars: tall blockers that stop your shots
+    for br in &g.barriers {
+        let fade = if br.landed { ((RAIN_BAR_LAND_SECS - br.land_t) / 0.4).clamp(0.0, 1.0) } else { 1.0 };
+        let alpha = (255.0 * fade) as u8;
+        let pose = br.jiggle.pose();
+        let w = br.w * pose.sx;
+        let x = br.pos.x - w * 0.5;
+        let y = br.pos.y - br.h * 0.5;
+        let tint = if br.flash > 0.0 { Color::new(255, 235, 170, alpha) } else { Color::new(255, 255, 255, alpha) };
+        match a.get(Sprite::BBar) {
+            Some(t) => {
+                let src = Rectangle::new(0.0, 0.0, t.width as f32, t.height as f32);
+                d.draw_texture_pro(t, src, Rectangle::new(x, y, w, br.h), Vector2::new(0.0, 0.0), 0.0, tint);
+            }
+            None => {
+                let body = if br.flash > 0.0 { Color::new(150, 156, 180, alpha) } else { Color::new(88, 92, 112, alpha) };
+                d.draw_rectangle_rounded(Rectangle::new(x, y, w, br.h), 0.35, 6, body);
+                let mut sy = y + 16.0;
+                while sy < y + br.h - 24.0 {
+                    d.draw_rectangle(x as i32, sy as i32, w as i32, 12, Color::new(255, 211, 90, alpha));
+                    sy += 46.0;
+                }
             }
         }
     }

@@ -104,3 +104,23 @@ pub const PICKUP_TIMER_MAX_SECS: f32 = 16.0;
 /// How fast the player's default bullet (the candy cane) spins, in degrees per second. 0.0 = no spin, it just points
 /// the way it flies. Negative numbers spin the other way. 600 is a bit under two turns a second.
 pub const CANDY_SPIN_DEG_PER_SEC: f32 = 600.0;
+
+// ---- the boss's "fee rain": falling bars that BLOCK YOUR SHOTS --------------------------------
+// While he uses this attack he drops tall bars between you and him. Your bullets stop dead against
+// them, so you have to fly to a gap (or wait for a bar to land and melt) before you can hit him.
+// By default they never hurt the sleigh, so they cannot be "undodgeable".
+/// Seconds between new bars while he uses this attack. BIGGER = fewer bars.
+pub const RAIN_BAR_EVERY_SECS: f32 = 0.9;
+pub const RAIN_BAR_WIDTH: f32 = 30.0;
+/// Each bar gets a random height between these two.
+pub const RAIN_BAR_MIN_HEIGHT: f32 = 140.0;
+pub const RAIN_BAR_MAX_HEIGHT: f32 = 260.0;
+/// How fast bars fall (units a second).
+pub const RAIN_BAR_FALL_SPEED: f32 = 190.0;
+/// Seconds a bar stays standing on the snow after landing, then it melts away.
+pub const RAIN_BAR_LAND_SECS: f32 = 1.4;
+/// Bars only appear this far in front of the sleigh and this far in front of the boss.
+pub const RAIN_BAR_MIN_GAP_FROM_SLEIGH: f32 = 150.0;
+pub const RAIN_BAR_MIN_GAP_FROM_BOSS: f32 = 140.0;
+/// Set to true if you also want the bars to hurt the sleigh when it touches one.
+pub const RAIN_BAR_HURTS_SLEIGH: bool = false;
