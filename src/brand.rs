@@ -1,7 +1,7 @@
 //! Everything with a name on it. Rename the game or the boss by editing this one file
 //! (and the <title> in web/index.html).
 
-pub const GAME_TITLE: &str = "SLEIGH RAMP";
+pub const GAME_TITLE: &str = "MOON SLEIGH";
 pub const TAGLINE: &str = "Ho-ho-hodl! Deliver the gift of crypto.";
 pub const SPONSOR_NAME: &str = "MoonPay";
 pub const FAN_NOTE: &str = "Fan-made for the MoonPay prompt competition. Not affiliated with MoonPay.";

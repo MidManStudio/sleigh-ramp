@@ -1,12 +1,12 @@
 //! Everything that draws. Every sprite is an optional PNG under assets/: if a file is missing the
 //! game draws a simple coloured stand-in instead, so art can be swapped in one file at a time.
-use sleigh_ramp::brand;
-use sleigh_ramp::config::*;
-use sleigh_ramp::game::*;
-use sleigh_ramp::jiggle::Pose;
-use sleigh_ramp::projectile::{BulletKind, WeaponId};
-use sleigh_ramp::v2::V2;
-use sleigh_ramp::view::{mute_rect, pause_rect, View};
+use moon_sleigh::brand;
+use moon_sleigh::config::*;
+use moon_sleigh::game::*;
+use moon_sleigh::jiggle::Pose;
+use moon_sleigh::projectile::{BulletKind, WeaponId};
+use moon_sleigh::v2::V2;
+use moon_sleigh::view::{mute_rect, pause_rect, View};
 use sola_raylib::prelude::*;
 use std::ffi::CString;
 
@@ -419,7 +419,7 @@ fn draw_play_world<D: RaylibDraw>(d: &mut D, a: &Assets, g: &Game) {
         let pose = Pose { rot_deg: b.rot, ..Pose::IDENTITY };
         if !sprite(d, a, s, b.pos, b.radius * 2.6, pose, false, Color::WHITE) {
             circle_i(d, b.pos.x as i32, b.pos.y as i32, b.radius as i32, fb);
-            if b.owner == sleigh_ramp::projectile::Owner::Enemy {
+            if b.owner == moon_sleigh::projectile::Owner::Enemy {
                 text_c(d, label, b.pos.x, b.pos.y - 6.0, 12, Color::WHITE);
             }
         }
@@ -516,7 +516,7 @@ fn draw_hud<D: RaylibDraw>(d: &mut D, g: &Game, touch: bool, muted: bool) {
     // weapon and helper timers
     let mut y = VIEW_H - 120.0;
     if g.sleigh.weapon != WeaponId::Candy {
-        let name = sleigh_ramp::projectile::weapon_def(g.sleigh.weapon).name;
+        let name = moon_sleigh::projectile::weapon_def(g.sleigh.weapon).name;
         text_l(d, &format!("{} {:.0}s", name, g.sleigh.weapon_time.ceil()), 24.0, y, 22, Color::new(255, 255, 255, 255));
         y += 28.0;
     }

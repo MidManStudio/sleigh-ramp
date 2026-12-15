@@ -1,5 +1,5 @@
 [package]
-name = "sleigh_ramp"
+name = "moon_sleigh"
 version = "0.1.0"
 edition = "2021"
 description = "Santa's sleigh delivers the gift of crypto. Rust + raylib + WebAssembly."
@@ -8,7 +8,7 @@ publish = false
 
 # Pure game logic: no raylib in here, so it unit-tests on any Rust toolchain.
 [lib]
-name = "sleigh_ramp"
+name = "moon_sleigh"
 path = "src/lib.rs"
 
 # Output files are game.js / game.wasm / game.data (the page loads game.js).

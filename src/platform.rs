@@ -70,7 +70,7 @@ pub fn random_seed() -> u32 {
     }
 }
 
-const HI_KEY: &str = "sleigh_ramp_best";
+const HI_KEY: &str = "moon_sleigh_best";
 
 pub fn load_best() -> u32 {
     #[cfg(target_os = "emscripten")]

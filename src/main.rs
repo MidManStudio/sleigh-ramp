@@ -1,13 +1,13 @@
-//! Sleigh Ramp: window, loop and wiring. The rules live in the library (src/lib.rs and friends).
+//! Moon Sleigh: window, loop and wiring. The rules live in the library (src/lib.rs and friends).
 mod audio;
 mod input;
 mod platform;
 mod render;
 
-use sleigh_ramp::brand;
-use sleigh_ramp::config::MAX_RENDER_SCALE;
-use sleigh_ramp::game::Game;
-use sleigh_ramp::view::View;
+use moon_sleigh::brand;
+use moon_sleigh::config::MAX_RENDER_SCALE;
+use moon_sleigh::game::Game;
+use moon_sleigh::view::View;
 use sola_raylib::core::game_loop;
 
 fn main() {

@@ -1,9 +1,9 @@
 //! Turns keyboard, mouse and touch into the game's `Input`.
 //! Desktop: W/S or arrows to fly, Space/Enter/click to drop a gift, P or Esc to pause, M to mute.
 //! Touch:   drag on the left to fly, tap the right side to drop a gift, buttons at the top right.
-use sleigh_ramp::game::{Input, Screen};
-use sleigh_ramp::v2::V2;
-use sleigh_ramp::view::{gift_zone_x, mute_rect, pause_rect, View};
+use moon_sleigh::game::{Input, Screen};
+use moon_sleigh::v2::V2;
+use moon_sleigh::view::{gift_zone_x, mute_rect, pause_rect, View};
 use sola_raylib::prelude::*;
 
 pub struct InputState {

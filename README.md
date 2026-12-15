@@ -1,4 +1,4 @@
-# Sleigh Ramp
+# Moon Sleigh
 
 Santa's sleigh delivers the gift of crypto. A horizontal endless runner, built in **Rust + raylib**,
 compiled to **WebAssembly**, hosted on **Cloudflare Pages**. Fan-made for the MoonPay prompt competition.

@@ -1,7 +1,7 @@
-//! Plays the procedural sounds from `sleigh_ramp::synth` through raylib's audio device.
+//! Plays the procedural sounds from `moon_sleigh::synth` through raylib's audio device.
 //! Nothing here loads a file: the samples are rendered at start-up.
-use sleigh_ramp::game::Event;
-use sleigh_ramp::synth::{self, Sfx};
+use moon_sleigh::game::Event;
+use moon_sleigh::synth::{self, Sfx};
 use sola_raylib::prelude::*;
 
 pub struct AudioSystem {

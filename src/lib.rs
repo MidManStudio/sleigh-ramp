@@ -1,4 +1,4 @@
-//! Sleigh Ramp: all game rules live here, with no raylib, so they can be tested natively.
+//! Moon Sleigh: all game rules live here, with no raylib, so they can be tested natively.
 //! The raylib side (window, drawing, input, audio) lives in the `game` binary (src/main.rs).
 pub mod brand;
 pub mod config;
