@@ -1,5 +1,5 @@
 # FILE: .github/workflows/deploy.yml
-# Builds Sleigh Ramp (Rust + raylib) to WebAssembly and deploys it to Cloudflare Pages.
+# Builds Moon Sleigh (Rust + raylib) to WebAssembly and deploys it to Cloudflare Pages.
 # emsdk 5.0.6 is the version the sola-raylib web guide pins for current Rust.
 # Needs repo secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: Build and deploy to Cloudflare Pages
@@ -11,7 +11,7 @@ on:
 
 env:
   EMSDK_VERSION: '5.0.6'
-  PAGES_PROJECT: 'sleigh-ramp'
+  PAGES_PROJECT: 'moon-sleigh'
 
 jobs:
   deploy:
