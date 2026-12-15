@@ -1,0 +1,24 @@
+// Brought to u by MidManStudio
+// FILE: .mdix/replacements/replacements.mdix
+// Commit this next to sleigh-ramp-files.tar.gz (same folder), then run "Apply replacements" with dry_run = false.
+// The archive holds: Cargo.toml, README.md, src/, web/, docs/, assets/ (placeholder PNGs).
+// Dot-folders (.cargo, .github) and .gitignore are skipped by the replacements engine, so they come from
+// .mdix/project_structure/project_structure.mdix instead.
+
+@CONFIG(
+  version    -> "1.0.0"
+  features   -> "quickfuncs,data"
+  debug_mode -> "off"
+)
+
+@QUICKFUNCS(
+  ~target<object>(_name, _path) { return { name = _name, path = _path } }
+)
+
+@DATA(
+  target_root = "."
+
+  overrides::
+    target("README.md", "README.md")
+    target("Cargo.toml", "Cargo.toml")
+)
