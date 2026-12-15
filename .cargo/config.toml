@@ -1,0 +1,15 @@
+# Link flags raylib needs on the web (recipe from the sola-raylib web guide, book/src/web.md).
+# ASYNCIFY is on because raylib's audio and main loop need it.
+[target.wasm32-unknown-emscripten]
+rustflags = [
+    "-C", "link-arg=-sUSE_GLFW=3",
+    "-C", "link-arg=-sALLOW_MEMORY_GROWTH=1",
+    "-C", "link-arg=-sASYNCIFY=1",
+    "-C", "link-arg=-sFORCE_FILESYSTEM=1",
+    "-C", "link-arg=-sSUPPORT_LONGJMP=wasm",
+    "-C", "link-arg=-sSTACK_SIZE=2097152",
+    "-C", "link-arg=-sINITIAL_MEMORY=67108864",
+    "-C", "link-arg=-sEXPORTED_RUNTIME_METHODS=['ccall','wasmMemory','HEAPU8','HEAP32','HEAPF32']",
+    # Pack assets/ into the virtual file system at /assets (becomes game.data).
+    "-C", "link-arg=--preload-file", "-C", "link-arg=assets@/assets",
+]
