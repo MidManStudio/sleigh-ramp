@@ -1,0 +1,27 @@
+[package]
+name = "sleigh_ramp"
+version = "0.1.0"
+edition = "2021"
+description = "Santa's sleigh delivers the gift of crypto. Rust + raylib + WebAssembly."
+license = "MIT"
+publish = false
+
+# Pure game logic: no raylib in here, so it unit-tests on any Rust toolchain.
+[lib]
+name = "sleigh_ramp"
+path = "src/lib.rs"
+
+# Output files are game.js / game.wasm / game.data (the page loads game.js).
+[[bin]]
+name = "game"
+path = "src/main.rs"
+
+[dependencies]
+sola-raylib = "=6.4.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

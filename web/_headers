@@ -1,0 +1,13 @@
+/*
+  X-Content-Type-Options: nosniff
+
+/index.html
+  Cache-Control: no-cache
+
+/*.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=3600
+
+/*.data
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=3600
