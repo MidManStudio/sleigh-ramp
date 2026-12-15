@@ -1,6 +1,7 @@
 //! Projectiles and fire patterns, modelled on the ProjectileSystem package idea:
 //! a weapon is DATA (a `WeaponDef`), a pattern turns one trigger pull into several bullets,
 //! and bullets are dumb movers (straight, sine wave, homing). Add a weapon by adding a table row.
+use crate::config::CANDY_SPIN_DEG_PER_SEC;
 use crate::v2::V2;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -161,7 +162,10 @@ impl Bullet {
         } else {
             self.pos.y += self.vel.y * dt;
         }
-        self.rot = if self.vel.x < 0.0 || self.owner == Owner::Enemy { self.age * 220.0 } else { self.vel.y.atan2(self.vel.x).to_degrees() };
+        self.rot = if self.kind == BulletKind::Candy && self.owner == Owner::Player && CANDY_SPIN_DEG_PER_SEC != 0.0 {
+            // the default bullet tumbles through the air instead of pointing along its path
+            self.age * CANDY_SPIN_DEG_PER_SEC
+        } else if self.vel.x < 0.0 || self.owner == Owner::Enemy { self.age * 220.0 } else { self.vel.y.atan2(self.vel.x).to_degrees() };
         if self.pos.x < -120.0 || self.pos.x > view_w + 160.0 || self.pos.y < -160.0 || self.pos.y > 900.0 || self.age > 8.0 {
             self.dead = true;
         }

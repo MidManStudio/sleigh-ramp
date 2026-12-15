@@ -672,7 +672,7 @@ impl Game {
         self.score += 50;
         self.events.push(Event::DroneDown);
         self.burst(pos, 12, 260.0);
-        if self.rng.chance(0.12) {
+        if self.rng.chance(PICKUP_DROP_CHANCE * PICKUP_RATE_MULT) {
             self.spawn_pickup_at(pos);
         }
     }
@@ -823,7 +823,7 @@ impl Game {
         if self.pickup_cd <= 0.0 {
             let y = self.rng.range(130.0, 430.0);
             self.spawn_pickup_at(V2::new(self.view_w + 60.0, y));
-            self.pickup_cd = self.rng.range(11.0, 16.0);
+            self.pickup_cd = self.rng.range(PICKUP_TIMER_MIN_SECS, PICKUP_TIMER_MAX_SECS) / PICKUP_RATE_MULT.max(0.05);
         }
         let sc = self.scroll;
         let sp = self.sleigh.pos;

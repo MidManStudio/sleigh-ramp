@@ -93,8 +93,15 @@ impl Assets {
                 // raylib loads textures with hard "nearest" sampling, which turns any sprite drawn smaller than
                 // its PNG into jagged, crunchy edges. Mipmaps + trilinear sampling keep them smooth.
                 if SPRITE_SMOOTHING {
-                    t.gen_texture_mipmaps();
-                    t.set_texture_filter(thread, TextureFilter::TEXTURE_FILTER_TRILINEAR);
+                    let pot = |n: i32| n > 0 && (n & (n - 1)) == 0;
+                    if pot(t.width) && pot(t.height) {
+                        t.gen_texture_mipmaps();
+                        t.set_texture_filter(thread, TextureFilter::TEXTURE_FILTER_TRILINEAR);
+                    } else {
+                        // Browsers cannot build mipmaps for images whose sides are not powers of two (256, 512, 1024...).
+                        // Plain smooth sampling still beats raylib's hard-edged default, and it can never render black.
+                        t.set_texture_filter(thread, TextureFilter::TEXTURE_FILTER_BILINEAR);
+                    }
                 }
                 t
             });

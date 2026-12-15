@@ -67,9 +67,10 @@ pub const DRONE_HP_BASE: i32 = 3;
 pub const DRONE_HP_LEVELS_PER_EXTRA: u32 = 2;
 
 /// Seconds between drone spawns at level 0, how much each level shortens that, and the shortest allowed.
-pub const DRONE_SPAWN_BASE_SECS: f32 = 1.4;
+/// BIGGER = fewer drones.
+pub const DRONE_SPAWN_BASE_SECS: f32 = 1.6;
 pub const DRONE_SPAWN_FASTER_PER_LEVEL: f32 = 0.12;
-pub const DRONE_SPAWN_MIN_SECS: f32 = 0.6;
+pub const DRONE_SPAWN_MIN_SECS: f32 = 0.7;
 
 /// Drone flying speed (units a second) = DRONE_SPEED_BASE + scroll speed * DRONE_SPEED_SCROLL_FACTOR.
 pub const DRONE_SPEED_BASE: f32 = 150.0;
@@ -88,3 +89,18 @@ pub const DRONE_BULLET_SPEED_MULT: f32 = 1.0;
 pub const MAX_RENDER_SCALE: f32 = 2.0;
 /// true = smooth sprites (best for painted or drawn art). false = hard pixel edges (pixel art).
 pub const SPRITE_SMOOTHING: bool = true;
+
+// ---- power-ups --------------------------------------------------------------------------------
+/// One dial for how often power-ups appear. 1.0 = the original rate, 0.75 = 25% fewer, 0.5 = half as many.
+/// It scales both the drop chance on a drone kill and the timed pickups that fly in. (Boss rewards are unchanged.)
+pub const PICKUP_RATE_MULT: f32 = 0.75;
+/// Chance that a destroyed drone drops a power-up, before PICKUP_RATE_MULT is applied.
+pub const PICKUP_DROP_CHANCE: f32 = 0.12;
+/// A timed power-up flies in every this many seconds (picked between the two), before PICKUP_RATE_MULT is applied.
+pub const PICKUP_TIMER_MIN_SECS: f32 = 11.0;
+pub const PICKUP_TIMER_MAX_SECS: f32 = 16.0;
+
+// ---- your default bullet ----------------------------------------------------------------------
+/// How fast the player's default bullet (the candy cane) spins, in degrees per second. 0.0 = no spin, it just points
+/// the way it flies. Negative numbers spin the other way. 600 is a bit under two turns a second.
+pub const CANDY_SPIN_DEG_PER_SEC: f32 = 600.0;
