@@ -47,23 +47,58 @@ jobs:
       - name: Build (WebAssembly)
         run: cargo build --release --target wasm32-unknown-emscripten
 
+      - name: Show build outputs
+        run: |
+          OUT=target/wasm32-unknown-emscripten/release
+          echo "--- $OUT"
+          ls -la "$OUT" || true
+          echo "--- $OUT/deps (game*)"
+          ls -la "$OUT"/deps/game* 2>/dev/null || echo "(nothing named game* in deps)"
+          echo "--- every .data file under $OUT"
+          find "$OUT" -name '*.data' -type f -printf '%p  %s bytes\n' 2>/dev/null || true
+
       - name: Assemble dist/
         run: |
           set -e
           OUT=target/wasm32-unknown-emscripten/release
           rm -rf dist && mkdir dist
+
           # emscripten names its files after the cargo artifact (game-<hash>.*); keep those names so the .js finds its .wasm and .data
           JS=$(ls -t "$OUT"/deps/game-*.js 2>/dev/null | head -n 1 || true)
           if [ -z "$JS" ]; then JS="$OUT/game.js"; fi
+          [ -f "$JS" ] || { echo "::error::No game .js found in $OUT"; exit 1; }
           BASE="${JS%.js}"
           NAME="$(basename "$BASE")"
+          [ -f "$BASE.wasm" ] || { echo "::error::Missing $BASE.wasm"; exit 1; }
           cp "$BASE.js" "dist/$NAME.js"
           cp "$BASE.wasm" "dist/$NAME.wasm"
-          if [ -f "$BASE.data" ]; then cp "$BASE.data" "dist/$NAME.data"; else cp "$OUT/game.data" "dist/$NAME.data"; fi
+
+          # The asset package (.data). cargo does not copy it next to game.js, so look for it properly.
+          # The name the .js will ask for at runtime is written inside the .js as a quoted string.
+          WANT=$(grep -oE "['\"][A-Za-z0-9_.-]+\.data['\"]" "$BASE.js" | head -n 1 | tr -d "'\"" || true)
+          DATA=""
+          for cand in "$BASE.data" "$(dirname "$BASE")/$WANT" "$OUT/$WANT" "$OUT/game.data"; do
+            if [ -f "$cand" ]; then DATA="$cand"; break; fi
+          done
+          if [ -z "$DATA" ]; then
+            DATA=$(find "$OUT" -name '*.data' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2- || true)
+          fi
+
+          if [ -n "$DATA" ]; then
+            DEST="${WANT:-$NAME.data}"
+            echo "Using asset package $DATA -> dist/$DEST"
+            cp "$DATA" "dist/$DEST"
+          elif [ -n "$WANT" ]; then
+            echo "::error::$NAME.js asks for $WANT but no .data file was produced. See the 'Show build outputs' step."
+            exit 1
+          else
+            echo "::warning::No asset package (.data) was produced, so assets/ is NOT inside this build. The game will draw its fallback shapes instead of your PNGs. See the 'Show build outputs' step."
+          fi
+
           cp web/index.html dist/index.html
           cp web/_headers dist/_headers
           sed -i "s|src=\"game.js\"|src=\"$NAME.js\"|" dist/index.html
-          for f in "$NAME.js" "$NAME.wasm" "$NAME.data" index.html; do
+          for f in "$NAME.js" "$NAME.wasm" index.html; do
             test -s "dist/$f" || { echo "::error::Missing dist/$f"; exit 1; }
           done
           ls -la dist
