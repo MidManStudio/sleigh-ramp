@@ -1,0 +1,88 @@
+# FILE: .github/workflows/deploy.yml
+# Builds Sleigh Ramp (Rust + raylib) to WebAssembly and deploys it to Cloudflare Pages.
+# emsdk 5.0.6 is the version the sola-raylib web guide pins for current Rust.
+# Needs repo secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+name: Build and deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  EMSDK_VERSION: '5.0.6'
+  PAGES_PROJECT: 'sleigh-ramp'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the wasm link flags are present
+        run: |
+          test -f .cargo/config.toml || { echo "::error::.cargo/config.toml is missing. Run the structure workflow first (or add it from fallback/cargo-config.toml)."; exit 1; }
+          test -f assets/sprites/santa_sled.png || { echo "::error::assets/ is missing. Run the Apply replacements workflow first."; exit 1; }
+
+      - name: Setup emscripten
+        uses: emscripten-core/setup-emsdk@v15
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-emscripten
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm-emsdk-${{ env.EMSDK_VERSION }}
+
+      - name: Build (WebAssembly)
+        run: cargo build --release --target wasm32-unknown-emscripten
+
+      - name: Assemble dist/
+        run: |
+          set -e
+          OUT=target/wasm32-unknown-emscripten/release
+          rm -rf dist && mkdir dist
+          # emscripten names its files after the cargo artifact (game-<hash>.*); keep those names so the .js finds its .wasm and .data
+          JS=$(ls -t "$OUT"/deps/game-*.js 2>/dev/null | head -n 1 || true)
+          if [ -z "$JS" ]; then JS="$OUT/game.js"; fi
+          BASE="${JS%.js}"
+          NAME="$(basename "$BASE")"
+          cp "$BASE.js" "dist/$NAME.js"
+          cp "$BASE.wasm" "dist/$NAME.wasm"
+          if [ -f "$BASE.data" ]; then cp "$BASE.data" "dist/$NAME.data"; else cp "$OUT/game.data" "dist/$NAME.data"; fi
+          cp web/index.html dist/index.html
+          cp web/_headers dist/_headers
+          sed -i "s|src=\"game.js\"|src=\"$NAME.js\"|" dist/index.html
+          for f in "$NAME.js" "$NAME.wasm" "$NAME.data" index.html; do
+            test -s "dist/$f" || { echo "::error::Missing dist/$f"; exit 1; }
+          done
+          ls -la dist
+
+      - name: Ensure Cloudflare Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if ! npx wrangler@3 pages project list | grep -q -w "$PAGES_PROJECT"; then
+            echo "Project '$PAGES_PROJECT' not found. Creating..."
+            npx wrangler@3 pages project create "$PAGES_PROJECT" --production-branch main
+          else
+            echo "Project '$PAGES_PROJECT' already exists."
+          fi
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }}
