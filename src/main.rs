@@ -5,6 +5,7 @@ mod platform;
 mod render;
 
 use sleigh_ramp::brand;
+use sleigh_ramp::config::MAX_RENDER_SCALE;
 use sleigh_ramp::game::Game;
 use sleigh_ramp::view::View;
 use sola_raylib::core::game_loop;
@@ -26,8 +27,15 @@ fn main() {
         // On the web the canvas follows the browser window (rotation, address bar, resizing).
         if frame % 6 == 1 {
             if let Some((w, h)) = platform::viewport() {
-                if w >= 200 && h >= 200 && (w != rl.get_screen_width() || h != rl.get_screen_height()) {
-                    rl.set_window_size(w, h);
+                if w >= 200 && h >= 200 {
+                    // Draw at the screen's real pixel count (not CSS pixels) so art stays sharp on phones.
+                    // The page keeps showing the canvas at full window size; only the pixels behind it grow.
+                    let k = platform::pixel_ratio().clamp(1.0, MAX_RENDER_SCALE.max(1.0));
+                    let tw = (w as f32 * k).round() as i32;
+                    let th = (h as f32 * k).round() as i32;
+                    if tw != rl.get_screen_width() || th != rl.get_screen_height() {
+                        rl.set_window_size(tw, th);
+                    }
                 }
             }
         }

@@ -35,6 +35,18 @@ pub fn viewport() -> Option<(i32, i32)> {
     }
 }
 
+/// Device pixels per CSS pixel: 1.0 off the web, usually 2 to 3 on phones.
+pub fn pixel_ratio() -> f32 {
+    #[cfg(target_os = "emscripten")]
+    {
+        (web::js_int("Math.round(window.devicePixelRatio * 100) | 0") as f32 / 100.0).max(1.0)
+    }
+    #[cfg(not(target_os = "emscripten"))]
+    {
+        1.0
+    }
+}
+
 /// True when the main pointer is a finger (phones, tablets).
 pub fn touch_capable() -> bool {
     #[cfg(target_os = "emscripten")]

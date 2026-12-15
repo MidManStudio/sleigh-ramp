@@ -249,7 +249,17 @@ pub fn fall_time(dy: f32, vy0: f32) -> f32 {
 }
 
 fn boss_after(level: u32) -> f32 {
-    (30.0 - 2.0 * level as f32).max(20.0)
+    (BOSS_ARRIVES_BASE_SECS - BOSS_ARRIVES_EARLIER_PER_LEVEL * level as f32).max(BOSS_ARRIVES_MIN_SECS)
+}
+
+/// Scales the speed of bullets that were just fired (the enemy speed knobs in config.rs use this).
+fn scale_speed(bullets: &mut [Bullet], mult: f32) {
+    if (mult - 1.0).abs() < 1e-6 {
+        return;
+    }
+    for b in bullets {
+        b.vel = b.vel * mult;
+    }
 }
 
 impl Game {
@@ -610,7 +620,7 @@ impl Game {
             self.drone_cd -= dt;
             if self.drone_cd <= 0.0 {
                 self.spawn_drone();
-                let base = (1.7 - 0.12 * self.level as f32).max(0.75);
+                let base = (DRONE_SPAWN_BASE_SECS - DRONE_SPAWN_FASTER_PER_LEVEL * self.level as f32).max(DRONE_SPAWN_MIN_SECS);
                 self.drone_cd = base * self.rng.range(0.8, 1.2);
             }
             if self.run_time > boss_after(self.level) {
@@ -623,14 +633,16 @@ impl Game {
         let level = self.level;
         for d in &mut self.drones {
             d.t += dt;
-            d.pos.x -= (150.0 + sc * 0.35) * dt;
+            d.pos.x -= (DRONE_SPEED_BASE + sc * DRONE_SPEED_SCROLL_FACTOR) * dt;
             d.pos.y = d.base_y + (d.t * 2.2).sin() * 38.0;
             d.flash = (d.flash - dt).max(0.0);
             d.jiggle.update(dt);
             d.fire_cd -= dt;
             if d.fire_cd <= 0.0 && d.pos.x < vw - 60.0 && d.pos.x > sp.x + 200.0 {
+                let before = self.bullets.len();
                 fire(&E_DRONE, d.pos, sp - d.pos, Owner::Enemy, &mut self.bullets);
-                d.fire_cd = (2.4 - 0.1 * level as f32).max(1.2) * self.rng.range(0.8, 1.3);
+                scale_speed(&mut self.bullets[before..], DRONE_BULLET_SPEED_MULT);
+                d.fire_cd = (DRONE_FIRE_BASE_SECS - DRONE_FIRE_FASTER_PER_LEVEL * level as f32).max(DRONE_FIRE_MIN_SECS) * self.rng.range(0.8, 1.3);
             }
         }
         self.drones.retain(|d| d.pos.x > -90.0 && d.hp > 0);
@@ -640,7 +652,7 @@ impl Game {
         let id = self.next_id;
         self.next_id += 1;
         let y = self.rng.range(120.0, 450.0);
-        let hp = 1 + (self.level / 3) as i32;
+        let hp = (DRONE_HP_BASE + (self.level / DRONE_HP_LEVELS_PER_EXTRA.max(1)) as i32).max(1);
         let phase = self.rng.f32();
         self.drones.push(Drone {
             id,
@@ -666,7 +678,7 @@ impl Game {
     }
 
     fn start_boss(&mut self) {
-        let hp = 18 + 8 * self.level as i32;
+        let hp = (((BOSS_HP_BASE + BOSS_HP_PER_LEVEL * self.level as i32) as f32) * BOSS_HP_MULT).round().max(1.0) as i32;
         self.boss = Boss { active: true, pos: V2::new(self.view_w + 260.0, 320.0), hp, max_hp: hp, ..Boss::idle() };
         self.boss.fire_cd = 1.2;
         self.boss_banner = 2.6;
@@ -694,17 +706,17 @@ impl Game {
             }
             return;
         }
-        b.pos.y = 300.0 + (b.t * 0.9).sin() * 140.0;
+        b.pos.y = 300.0 + (b.t * BOSS_SWEEP_SPEED).sin() * BOSS_SWEEP_RANGE;
         let ratio = b.hp as f32 / b.max_hp as f32;
-        let avail = if ratio > 0.66 {
+        let avail = if ratio > BOSS_PHASE2_BELOW {
             3
-        } else if ratio > 0.33 {
+        } else if ratio > BOSS_PHASE3_BELOW {
             4
         } else {
             5
         };
         b.pattern_t += dt;
-        if b.pattern_t > 3.2 {
+        if b.pattern_t > BOSS_PATTERN_SECS {
             b.pattern_t = 0.0;
             b.pattern = (b.pattern + 1) % avail;
         }
@@ -714,7 +726,8 @@ impl Game {
         b.fire_cd -= dt;
         if b.fire_cd <= 0.0 {
             let def = BOSS_WEAPONS[b.pattern];
-            b.fire_cd = def.cooldown * (1.0 - 0.03 * level.min(8) as f32);
+            let ramp = 1.0 - BOSS_FIRE_RAMP_PER_LEVEL * level.min(BOSS_FIRE_RAMP_MAX_LEVELS) as f32;
+            b.fire_cd = (def.cooldown * BOSS_FIRE_COOLDOWN_MULT * ramp).max(BOSS_FIRE_MIN_COOLDOWN);
             let (origin, aim) = match def.pattern {
                 Pattern::Rain => (V2::new(self.rng.range(vw * 0.35, vw - 20.0), -20.0), V2::new(-0.12, 1.0)),
                 Pattern::Aimed => {
@@ -723,7 +736,9 @@ impl Game {
                 }
                 _ => (b.pos + V2::new(-70.0, 10.0), V2::new(-1.0, 0.0)),
             };
+            let before = self.bullets.len();
             fire(def, origin, aim, Owner::Enemy, &mut self.bullets);
+            scale_speed(&mut self.bullets[before..], BOSS_BULLET_SPEED_MULT);
             b.jiggle.kick(1.2, 0.0);
         }
     }

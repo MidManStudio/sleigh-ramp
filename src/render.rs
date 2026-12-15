@@ -89,7 +89,16 @@ impl Assets {
     pub fn load(rl: &mut RaylibHandle, thread: &RaylibThread) -> Assets {
         let mut tex = Vec::with_capacity(SPRITE_FILES.len());
         for f in SPRITE_FILES.iter() {
-            tex.push(rl.load_texture(thread, &format!("assets/{}", f)).ok());
+            let t = rl.load_texture(thread, &format!("assets/{}", f)).ok().map(|mut t| {
+                // raylib loads textures with hard "nearest" sampling, which turns any sprite drawn smaller than
+                // its PNG into jagged, crunchy edges. Mipmaps + trilinear sampling keep them smooth.
+                if SPRITE_SMOOTHING {
+                    t.gen_texture_mipmaps();
+                    t.set_texture_filter(thread, TextureFilter::TEXTURE_FILTER_TRILINEAR);
+                }
+                t
+            });
+            tex.push(t);
         }
         Assets { tex }
     }
