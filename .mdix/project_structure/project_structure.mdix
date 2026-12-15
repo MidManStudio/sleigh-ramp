@@ -1,0 +1,31 @@
+// Brought to u by MidManStudio
+// FILE: .mdix/project_structure/project_structure.mdix
+// Run "Generate project structure" (dry_run = false) BEFORE "Apply replacements".
+// Creates the files the replacements engine cannot deliver: .cargo/config.toml (the wasm link flags) and .gitignore.
+
+@CONFIG(
+  version    -> "1.0.0"
+  author     -> "Mid-D-Man"
+  features   -> "quickfuncs,data"
+  debug_mode -> "off"
+)
+
+@QUICKFUNCS(
+  ~fc<object>(_name, _ext, _content) { return { name = _name, ext = _ext, content = _content } }
+  ~hidden<object>(_seg)              { return { segment = _seg } }
+)
+
+@DATA(
+  project_name = "sleigh-ramp"
+  description  = "Santa's sleigh delivers the gift of crypto. Rust, raylib and WebAssembly."
+  author       = "Mid-D-Man"
+
+  hidden_dirs::
+    hidden("cargo")
+
+  cargo::
+    fc("config", "toml", "# Link flags raylib needs on the web (recipe from the sola-raylib web guide, book/src/web.md).\n# ASYNCIFY is on because raylib's audio and main loop need it.\n[target.wasm32-unknown-emscripten]\nrustflags = [\n    \"-C\", \"link-arg=-sUSE_GLFW=3\",\n    \"-C\", \"link-arg=-sALLOW_MEMORY_GROWTH=1\",\n    \"-C\", \"link-arg=-sASYNCIFY=1\",\n    \"-C\", \"link-arg=-sFORCE_FILESYSTEM=1\",\n    \"-C\", \"link-arg=-sSUPPORT_LONGJMP=wasm\",\n    \"-C\", \"link-arg=-sSTACK_SIZE=2097152\",\n    \"-C\", \"link-arg=-sINITIAL_MEMORY=67108864\",\n    \"-C\", \"link-arg=-sEXPORTED_RUNTIME_METHODS=['ccall','wasmMemory','HEAPU8','HEAP32','HEAPF32']\",\n    # Pack assets/ into the virtual file system at /assets (becomes game.data).\n    \"-C\", \"link-arg=--preload-file\", \"-C\", \"link-arg=assets@/assets\",\n]\n")
+
+  root::
+    fc(".gitignore", "", "target/\ndist/\nCargo.lock.bak\n")
+)
